@@ -7,6 +7,9 @@ module Asin
   # Request serialization: path filling, query pairs and JSON bodies.
   module Serialization
     QUERY_STRING_PARAMS = { "/products/{id}/check" => %w[wait] }.freeze
+    # @api private
+    # A body value sent as an explicit JSON null (nil values are omitted). Used by Operations#clear_target_price.
+    JSON_NULL = Object.new.freeze
 
     module_function
 
@@ -27,7 +30,7 @@ module Asin
       if %w[POST PATCH].include?(method)
         # The API reads wait from the query string on POST /products/{id}/check.
         globals = QUERY_STRING_PARAMS.fetch(path_template, []).filter_map { |name| [name, wire_string(name, remaining.delete(name))] if remaining.key?(name) }
-        return [path, globals, remaining]
+        return [path, globals, remaining.transform_values { |value| value.equal?(JSON_NULL) ? nil : value }]
       end
 
       pairs = []

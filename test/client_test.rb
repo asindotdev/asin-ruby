@@ -71,6 +71,23 @@ class ClientTest < Minitest::Test
     assert_nil @transport.calls[1][:body]
   end
 
+  def test_clear_target_price
+    @transport.respond { json_response({ "product_id" => "p1", "target_price" => nil }) }
+    response = @client.clear_target_price(id: "p1")
+    assert_instance_of Asin::JsonResponse, response
+    call = @transport.calls.first
+    assert_equal "PATCH", call[:method]
+    assert_equal "https://www.asin.dev/api/v1/products/p1", call[:url]
+    assert_equal "/api/v1/products/p1", URI(call[:url]).path
+    assert_equal '{"target_price":null}', call[:body]
+    assert_raises(Asin::SerializationError) { @client.clear_target_price(id: nil) }
+  end
+
+  def test_nil_parameters_are_still_omitted
+    @client.update_product(id: "p1", target_price: nil, paused: true)
+    assert_equal({ "paused" => true }, JSON.parse(@transport.calls.first[:body]))
+  end
+
   def test_path_parameters
     @client.request("GET", "/items/{id}", { id: "a/b c", other: 1 })
     assert_equal "https://www.asin.dev/api/v1/items/a%2Fb%20c?other=1", @transport.calls.first[:url]
@@ -117,6 +134,7 @@ class ClientTest < Minitest::Test
     @transport.respond { json_response({ "error" => "Invalid API Key" }, 401) }
     error = assert_raises(Asin::APIError) { @client.request("GET", "/account") }
     assert_equal 401, error.status
+    assert_nil error.error_code
     assert_equal "Invalid API Key", error.message
     assert_equal({ "error" => "Invalid API Key" }, error.response_body)
   end
@@ -139,7 +157,7 @@ class ClientTest < Minitest::Test
     @transport.respond do
       calls += 1
       raise IOError, "reset" if calls == 1
-      next [429, { "retry-after" => ["0"] }, "{}"] if calls == 2
+      next [500, { "retry-after" => ["0"] }, "{}"] if calls == 2
       next json_response({}, 503) if calls == 3
 
       json_response({ "ok" => true })
@@ -156,6 +174,15 @@ class ClientTest < Minitest::Test
     @transport.respond { json_response({ "error" => "Payment required" }, 402) }
     assert_raises(Asin::APIError) { client.request("GET", "/account") }
     assert_equal 4, @transport.calls.size
+  end
+
+  def test_429_is_not_retried
+    client = Asin::Client.new(api_key: "k", transport: @transport, retry_delay: 0.001)
+    @transport.respond { json_response({ "error" => { "code" => "rate_limited", "message" => "Slow down" } }, 429) }
+    error = assert_raises(Asin::APIError) { client.request("GET", "/account") }
+    assert_equal 429, error.status
+    assert_equal "rate_limited", error.error_code
+    assert_equal 1, @transport.calls.size
   end
 
   def test_401_is_never_retried
@@ -183,6 +210,8 @@ class ClientTest < Minitest::Test
     @transport.respond { json_response({ "error" => { "code" => "insufficient_credits", "message" => "No credits left" } }, 402) }
     error = assert_raises(Asin::APIError) { @client.request("GET", "/account") }
     assert_equal "No credits left", error.error_message
+    assert_equal "insufficient_credits", error.error_code
+    assert_equal 402, error.status
   end
 
   def test_batch

@@ -41,7 +41,7 @@ module Asin
       call_operation("fetch_offers", params, request_options)
     end
 
-    # Plan and remaining credits. Your plan, the credits left (monthly allowance and packs), how many products you track and the credits they use per month.
+    # Plan and remaining credits. Your plan, the credits left (monthly allowance and packs), how many products you track and the credits they use per month, the credits each alert email costs, the days of history you can read and, on the free plan, the API and MCP requests…
     #
     # +GET /account+
     #
@@ -57,7 +57,7 @@ module Asin
     #
     # @param asin [String] (required) 10-character ASIN
     # @param marketplace [String] Amazon store, e.g. com for amazon.com
-    # @param days [Integer] History period in days
+    # @param days [Integer] History period in days. The free plan reads the last 30: history_days says which period was returned.
     # @param request_options [Hash, nil] +:method+ ("GET"/"POST"), +:timeout+ (seconds), +:headers+
     # @return [JsonResponse]
     def get_asin_history(request_options: nil, **params)
@@ -81,7 +81,7 @@ module Asin
     # +GET /products/{id}+
     #
     # @param id [String] (required) product_id returned when the product was added
-    # @param days [Integer] History period in days
+    # @param days [Integer] History period in days. The free plan reads the last 30: history_days says which period was returned.
     # @param request_options [Hash, nil] +:method+ ("GET"/"POST"), +:timeout+ (seconds), +:headers+
     # @return [JsonResponse]
     def get_product(request_options: nil, **params)
@@ -121,7 +121,7 @@ module Asin
     #
     # @param product [String] (required) ASIN (B09DFCB66S) or Amazon product link
     # @param marketplace [String] Amazon store, e.g. com for amazon.com. A product link sets it on its own.
-    # @param target_price [Numeric] Email the owner when the price goes at or below this amount. null removes it.
+    # @param target_price [Numeric] Email the owner when the price goes at or below this amount (on the free plan, for the first 5 products with an alert). null removes it.
     # @param interval_minutes [Integer] Minutes between two checks (1440 = daily). Checks faster than daily need a plan or a credit pack: every 60 minutes with a pack or Starter, 30 with Pro, 5 with Business.
     # @param wait [Boolean] Answer once the first check is done (up to 45 seconds)
     # @param request_options [Hash, nil] +:method+ ("GET"/"POST"), +:timeout+ (seconds), +:headers+
@@ -130,19 +130,30 @@ module Asin
       call_operation("track_product", params, request_options)
     end
 
-    # Change alerts and checks. Target price, drop alerts, check interval, or pause. Send only what changes.
+    # Change alerts and checks. Target price, drop alerts, check interval, or pause. Send only what changes. On the free plan, alerts (price drop, back in stock, target price) email for the first 5 products added among the active ones with an alert set; the others stay t…
     #
     # +PATCH /products/{id}+
     #
     # @param id [String] (required) product_id returned when the product was added
-    # @param target_price [Numeric] Email the owner when the price goes at or below this amount. null removes it.
+    # @param target_price [Numeric] Email the owner when the price goes at or below this amount (on the free plan, for the first 5 products with an alert). null removes it.
     # @param interval_minutes [Integer] Minutes between two checks (1440 = daily). Checks faster than daily need a plan or a credit pack: every 60 minutes with a pack or Starter, 30 with Pro, 5 with Business.
-    # @param alert_on_drop [Boolean] Email when the price drops or the product is back in stock
+    # @param alert_on_drop [Boolean] Email when the price drops or the product is back in stock (on the free plan, for the first 5 products with an alert)
     # @param paused [Boolean] Stop checking (and charging) for now; false resumes
     # @param request_options [Hash, nil] +:method+ ("GET"/"POST"), +:timeout+ (seconds), +:headers+
     # @return [JsonResponse]
     def update_product(request_options: nil, **params)
       call_operation("update_product", params, request_options)
+    end
+
+    # Remove the target price. Sends exactly {"target_price": null}: update_product cannot, since nil values are omitted.
+    #
+    # +PATCH /products/{id}+
+    #
+    # @param id [String] (required) product_id returned when the product was added
+    # @param request_options [Hash, nil] +:timeout+ (seconds), +:headers+, +:max_retries+
+    # @return [JsonResponse] the same response as update_product
+    def clear_target_price(id:, request_options: nil)
+      call_operation("update_product", { "id" => id, "target_price" => Serialization::JSON_NULL }, request_options)
     end
   end
 end

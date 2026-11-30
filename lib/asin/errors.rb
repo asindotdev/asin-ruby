@@ -22,11 +22,13 @@ module Asin
 
   # Asin returned a non-success HTTP status.
   class APIError < Error
-    attr_reader :status, :error_message, :response_body, :raw_response
+    # error_code is the API's error.code (e.g. "insufficient_credits"), nil when the body has none.
+    attr_reader :status, :error_code, :error_message, :response_body, :raw_response
 
-    def initialize(raw_response:, response_body: nil, error_message: nil)
+    def initialize(raw_response:, response_body: nil, error_message: nil, error_code: nil)
       super(error_message || "Asin API request failed with status #{raw_response.status}.")
       @status = raw_response.status
+      @error_code = error_code
       @error_message = error_message
       @response_body = response_body
       @raw_response = raw_response

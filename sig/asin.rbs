@@ -14,6 +14,7 @@ module Asin
   end
   class APIError < Error
     attr_reader status: Integer
+    attr_reader error_code: String?
     attr_reader error_message: String?
     attr_reader response_body: untyped
     attr_reader raw_response: RawResponse
@@ -58,6 +59,7 @@ module Asin
 
   module Operations
     def check_product: (id: String, ?wait: bool, ?request_options: request_options?) -> JsonResponse
+    def clear_target_price: (id: String, ?request_options: request_options?) -> JsonResponse
     def delete_product: (id: String, ?request_options: request_options?) -> JsonResponse
     def fetch_offers: (asin: String, ?marketplace: String, ?refresh: bool, ?request_options: request_options?) -> JsonResponse
     def get_account: (?request_options: request_options?) -> JsonResponse

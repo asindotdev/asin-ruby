@@ -11,14 +11,14 @@ module Asin
     DEFAULT_TIMEOUT = 120
     # Tasks run at the same time by #batch.
     DEFAULT_CONCURRENCY = 10
-    # Retries after a network error or a 408, 429, 500, 502, 503 or 504 response.
+    # Retries after a network error or a 408, 500, 502, 503 or 504 response (never a 429).
     MAX_RETRIES = 3
     # Each retry waits this many times longer than the previous one (a Retry-After header wins).
     RETRY_BACKOFF_FACTOR = 1.5
     # Seconds before the first retry.
     DEFAULT_RETRY_DELAY = 1.0
     MAX_RETRY_DELAY = 30.0
-    RETRYABLE_STATUSES = [408, 429, 500, 502, 503, 504].freeze
+    RETRYABLE_STATUSES = [408, 500, 502, 503, 504].freeze
     API_KEY_ENVIRONMENT_VARIABLE = "ASIN_API_KEY"
     ERROR_MESSAGE_KEYS = %w[error message error_message detail].freeze
 
@@ -26,7 +26,7 @@ module Asin
     # @param base_url [String] API origin
     # @param timeout [Numeric, nil] seconds per request; nil disables it
     # @param headers [Hash] extra headers for every request
-    # @param max_retries [Integer] retries after a network error or a 408/429/5xx response; 0 disables them
+    # @param max_retries [Integer] retries after a network error or a 408/5xx response; 0 disables them
     # @param retry_delay [Numeric] seconds before the first retry, growing 1.5x per retry
     # @param transport [#call] custom transport, see {NetHTTPTransport}
     def initialize(api_key: nil, base_url: DEFAULT_BASE_URL, timeout: DEFAULT_TIMEOUT, headers: {},
@@ -190,9 +190,11 @@ module Asin
     def api_error(raw)
       parsed = parse_json(raw.body)
       message = nil
+      code = nil
       if parsed.is_a?(Hash)
         # The API answers {"error": {"code", "message"}}.
         message = parsed["error"]["message"] if parsed["error"].is_a?(Hash) && parsed["error"]["message"].is_a?(String)
+        code = parsed["error"]["code"] if parsed["error"].is_a?(Hash) && parsed["error"]["code"].is_a?(String)
         ERROR_MESSAGE_KEYS.each do |key|
           value = parsed[key]
           if value.is_a?(String) && !value.empty?
@@ -201,7 +203,7 @@ module Asin
           end
         end
       end
-      APIError.new(raw_response: raw, response_body: parsed == NOT_JSON ? nil : parsed, error_message: message)
+      APIError.new(raw_response: raw, response_body: parsed == NOT_JSON ? nil : parsed, error_message: message, error_code: code)
     end
 
     def decode(raw, expected)

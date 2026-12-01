@@ -51,7 +51,7 @@ module Asin
       call_operation("get_account", params, request_options)
     end
 
-    # Price history of any ASIN. Every price Asin read for an ASIN on a marketplace over the period, whoever tracks it, oldest first, with the lowest, highest and average of those prices. A history of more than 5000 points is thinned evenly, keeping its first and last poi…
+    # Price history of any ASIN. Every price Asin read for an ASIN on a marketplace over the period, whoever tracks it, oldest first, with the lowest, highest and average of those prices. A price the store gave in another currency than the marketplace's isn't part of it.…
     #
     # +GET /history+
     #
@@ -119,7 +119,7 @@ module Asin
     #
     # +POST /products+
     #
-    # @param product [String] (required) ASIN (B09DFCB66S) or Amazon product link
+    # @param product [String] (required) ASIN (B09DFCB66S) or Amazon product link.
     # @param marketplace [String] Amazon store, e.g. com for amazon.com. A product link sets it on its own.
     # @param target_price [Numeric] Email the owner when the price goes at or below this amount (on the free plan, for the first 5 products with an alert). null removes it.
     # @param interval_minutes [Integer] Minutes between two checks (1440 = daily). Checks faster than daily need a plan or a credit pack: every 60 minutes with a pack or Starter, 30 with Pro, 5 with Business.
